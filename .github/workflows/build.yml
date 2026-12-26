@@ -25,8 +25,25 @@ jobs:
       - name: Préparer la clé privée
         if: env.CLE_B64 != ''
         run: |
-          echo "$CLE_B64" | base64 -d > "$RUNNER_TEMP/soul-release.keystore"
+          echo "$CLE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/soul-release.keystore"
+          MDP=$(printf %s "$SOUL_KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          MDPK=$(printf %s "$SOUL_KEY_PASSWORD" | tr -d '[:space:]')
+          ALIAS=$(printf %s "$SOUL_KEY_ALIAS" | tr -d '[:space:]')
+          echo "::add-mask::$MDP"
+          echo "::add-mask::$MDPK"
+          echo "Longueur mot de passe keystore : ${#MDP} (attendu 28)"
+          echo "Longueur mot de passe cle : ${#MDPK} (attendu 28)"
+          echo "Alias : $ALIAS"
           echo "SOUL_KEYSTORE_PATH=$RUNNER_TEMP/soul-release.keystore" >> "$GITHUB_ENV"
+          echo "SOUL_KEYSTORE_PASSWORD=$MDP" >> "$GITHUB_ENV"
+          echo "SOUL_KEY_PASSWORD=$MDPK" >> "$GITHUB_ENV"
+          echo "SOUL_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          if keytool -list -keystore "$RUNNER_TEMP/soul-release.keystore" -storepass "$MDP" >/dev/null 2>&1; then
+            echo "OK : le mot de passe du keystore est correct"
+          else
+            echo "ERREUR : le secret SOUL_KEYSTORE_PASSWORD est faux, ou SOUL_KEYSTORE_B64 est abime"
+            exit 1
+          fi
       - name: Construire la version signée (APK et AAB)
         if: env.CLE_B64 != ''
         working-directory: Soul
