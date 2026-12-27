@@ -19,11 +19,10 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - name: Décompresser le projet
         run: unzip -o Soul.zip
       - name: Préparer la clé privée
-        if: env.CLE_B64 != ''
         run: |
           echo "$CLE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/soul-release.keystore"
           MDP=$(printf %s "$SOUL_KEYSTORE_PASSWORD" | tr -d '[:space:]')
@@ -44,19 +43,21 @@ jobs:
             echo "ERREUR : le secret SOUL_KEYSTORE_PASSWORD est faux, ou SOUL_KEYSTORE_B64 est abime"
             exit 1
           fi
-      - name: Construire la version signée (APK et AAB)
-        if: env.CLE_B64 != ''
+      - name: Construire l'APK (vente directe, avec Premium)
         working-directory: Soul
-        run: gradle :app:assembleRelease :app:bundleRelease
-      - name: Construire la version de test (sans clé privée)
-        if: env.CLE_B64 == ''
+        run: |
+          gradle :app:assembleRelease
+          mkdir -p ../sortie
+          cp app/build/outputs/apk/release/*.apk ../sortie/Soul-direct.apk
+      - name: Construire le bundle Google Play (version gratuite)
         working-directory: Soul
-        run: gradle :app:assembleDebug
+        env:
+          SOUL_PLAY: '1'
+        run: |
+          gradle :app:clean :app:bundleRelease
+          cp app/build/outputs/bundle/release/*.aab ../sortie/Soul-play.aab
       - uses: actions/upload-artifact@v4
         with:
           name: Soul-APK
-          path: |
-            Soul/app/build/outputs/apk/release/*.apk
-            Soul/app/build/outputs/apk/debug/*.apk
-            Soul/app/build/outputs/bundle/release/*.aab
+          path: sortie/*
           if-no-files-found: error
